@@ -539,7 +539,14 @@ int fs_setcwd(char *pathname){
     }
 
     // Read directory block into memory
-    LBAread(newDir, blocksToRead, target->startBlock);
+    if (LBAread(newDir, blocksToRead, target->startBlock) != (uint64_t)blocksToRead) {
+        free(newDir);
+        freeLoadedParent(info);
+        free(info);
+        free(normalizedPath);
+        free(pathCopy);
+        return -1;
+    }
 
     // Free the old current working directory if it's not the root
     if (currentWorkingDirectory != rootDirectory) {

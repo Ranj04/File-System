@@ -25,7 +25,14 @@ DirectoryEntry* currentWorkingDirectory = NULL;
 
 // Key directory functions
 int fs_mkdir(const char *pathname, mode_t mode){
+    if (pathname == NULL) {
+        return -1;
+    }
+
     ppinfo* info = malloc(sizeof(ppinfo));
+    if (info == NULL) {
+        return -1;
+    }
     
     char *pathCopy = strdup(pathname);
     if (pathCopy == NULL) {
@@ -34,6 +41,9 @@ int fs_mkdir(const char *pathname, mode_t mode){
     }
 
     if(parsePath(pathCopy, info) != 0 || info->index != -1){
+        if (info->parent != NULL && info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+            free(info->parent);
+        }
         free(info);
         free(pathCopy);
         return -1;
@@ -48,6 +58,9 @@ int fs_mkdir(const char *pathname, mode_t mode){
 
     uint64_t startBlock = createDirectory(MAX_ENTRIES, info->parent);
     if(startBlock == 0){
+        if (info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+            free(info->parent);
+        }
         free(info);
         free(pathCopy);
         return -1;  // Failed to create directory
@@ -64,6 +77,9 @@ int fs_mkdir(const char *pathname, mode_t mode){
     
     if(freeIndex == -1){
         // No free space in parent directory
+        if (info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+            free(info->parent);
+        }
         free(info);
         free(pathCopy);
         return -1;
@@ -83,18 +99,31 @@ int fs_mkdir(const char *pathname, mode_t mode){
     // Write the updated parent directory back to disk
     int parentBlocks = (info->parent[0].fileSize + BLOCK_SIZE - 1) / BLOCK_SIZE;
     if(LBAwrite(info->parent, parentBlocks, info->parent[0].startBlock) != parentBlocks){
+        if (info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+            free(info->parent);
+        }
         free(info);
         free(pathCopy);
         return -1;  // Failed to update parent directory
     }
     
+    if (info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+        free(info->parent);
+    }
     free(info);
     free(pathCopy);
     return 0;
 }
 
 int fs_rmdir(const char *pathname){
+    if (pathname == NULL) {
+        return -1;
+    }
+
     ppinfo* info = malloc(sizeof(ppinfo));
+    if (info == NULL) {
+        return -1;
+    }
     
     // Create a copy of pathname since parsePath modifies it
     char *pathCopy = strdup(pathname);
@@ -105,6 +134,9 @@ int fs_rmdir(const char *pathname){
 
     // Check if directory exists
     if(parsePath(pathCopy, info) != 0 || info->index < 0){
+        if (info->parent != NULL && info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+            free(info->parent);
+        }
         free(info);
         free(pathCopy);
         return -1;
@@ -115,6 +147,9 @@ int fs_rmdir(const char *pathname){
     
     // Check if it's actually a directory
     if(!dirEntry->isDir){
+        if (info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+            free(info->parent);
+        }
         free(info);
         free(pathCopy);
         return -1;
@@ -123,6 +158,9 @@ int fs_rmdir(const char *pathname){
     // Load the directory to check if it's empty
     DirectoryEntry *dirEntries = loadDir(dirEntry);
     if (dirEntries == NULL) {
+        if (info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+            free(info->parent);
+        }
         free(info);
         free(pathCopy);
         return -1;
@@ -132,6 +170,9 @@ int fs_rmdir(const char *pathname){
     for(int i = 2; i < MAX_ENTRIES; i++){
         if(dirEntries[i].inUse){
             free(dirEntries);
+            if (info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+                free(info->parent);
+            }
             free(info);
             free(pathCopy);
             return -1;  // Directory not empty
@@ -151,6 +192,9 @@ int fs_rmdir(const char *pathname){
     int parentBlocks = (info->parent[0].fileSize + BLOCK_SIZE - 1) / BLOCK_SIZE;
     if(LBAwrite(info->parent, parentBlocks, info->parent[0].startBlock) != parentBlocks){
         free(dirEntries);
+        if (info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+            free(info->parent);
+        }
         free(info);
         free(pathCopy);
         return -1;  // Failed to update parent directory
@@ -158,6 +202,9 @@ int fs_rmdir(const char *pathname){
     
     // Clean up
     free(dirEntries);
+    if (info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+        free(info->parent);
+    }
     free(info);
     free(pathCopy);
     return 0;
@@ -165,7 +212,14 @@ int fs_rmdir(const char *pathname){
 
 // Directory iteration functions
 fdDir * fs_opendir(const char *pathname){
+    if (pathname == NULL) {
+        return NULL;
+    }
+
     ppinfo* info = malloc(sizeof(ppinfo));
+    if (info == NULL) {
+        return NULL;
+    }
     
     char *pathCopy = strdup(pathname);
     if (pathCopy == NULL) {
@@ -174,6 +228,9 @@ fdDir * fs_opendir(const char *pathname){
     }
 
     if(parsePath(pathCopy, info) != 0){
+        if (info->parent != NULL && info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+            free(info->parent);
+        }
         free(info);
         free(pathCopy);
         return NULL;
@@ -185,12 +242,18 @@ fdDir * fs_opendir(const char *pathname){
         targetDir = rootDirectory;
     }
     else if(info->index == -1){
+        if (info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+            free(info->parent);
+        }
         free(info);
         free(pathCopy);
         return NULL;
     } else {
         targetDir = &(info->parent[info->index]);
         if (!isDEaDir(targetDir)) {
+            if (info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+                free(info->parent);
+            }
             free(info);
             free(pathCopy);
             return NULL;
@@ -199,9 +262,16 @@ fdDir * fs_opendir(const char *pathname){
 
     DirectoryEntry* dirEntries = loadDir(targetDir);
     if (dirEntries == NULL) {
+        if (info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+            free(info->parent);
+        }
         free(info);
         free(pathCopy);
         return NULL;
+    }
+
+    if (info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+        free(info->parent);
     }
 
     fdDir* dir = malloc(sizeof(fdDir));
@@ -331,8 +401,13 @@ char* normalizePathname(const char* path) {
         // For relative paths, start from current directory
         strcpy(normalized, currentWorkingPath);
     }
+    size_t remaining = MAXDIR_LEN - strlen(normalized) - 1;
     
     char* pathCopy = strdup(path);
+    if (pathCopy == NULL) {
+        free(normalized);
+        return NULL;
+    }
     char* token = strtok(pathCopy, "/");
     
     while (token != NULL) {
@@ -347,12 +422,21 @@ char* normalizePathname(const char* path) {
                 // At root, can't go up further
                 strcpy(normalized, "/");
             }
+            remaining = MAXDIR_LEN - strlen(normalized) - 1;
         } else {
             // Regular directory name
-            if (strcmp(normalized, "/") != 0) {
+            size_t separatorLength = strcmp(normalized, "/") != 0 ? 1 : 0;
+            size_t tokenLength = strlen(token);
+            if (separatorLength + tokenLength > remaining) {
+                free(pathCopy);
+                free(normalized);
+                return NULL;
+            }
+            if (separatorLength != 0) {
                 strcat(normalized, "/");
             }
             strcat(normalized, token);
+            remaining -= separatorLength + tokenLength;
         }
         
         token = strtok(NULL, "/");
@@ -394,7 +478,7 @@ int fs_setcwd(char *pathname){
     }
 
     // Use copy for parsing
-    if (parsePath(pathCopy, info) == -1) {
+    if (parsePath(pathCopy, info) != 0) {
         free(info); 
         free(normalizedPath);
         free(pathCopy);
@@ -433,7 +517,7 @@ int fs_setcwd(char *pathname){
 
     // Allocate space for new directory block
     int blocksToRead = (target->fileSize + BLOCK_SIZE - 1) / BLOCK_SIZE;
-    DirectoryEntry *newDir = malloc(sizeof(DirectoryEntry) * MAX_ENTRIES);
+    DirectoryEntry *newDir = calloc(blocksToRead, BLOCK_SIZE);
     if (newDir == NULL) {
         free(info);
         free(normalizedPath);
@@ -534,7 +618,14 @@ int fs_isDir(char * pathname){
 }
 
 int fs_delete(char* filename){
+    if (filename == NULL) {
+        return -1;
+    }
+
     ppinfo* info = malloc(sizeof(ppinfo));
+    if (info == NULL) {
+        return -1;
+    }
     
     char *pathCopy = strdup(filename);
     if (pathCopy == NULL) {
@@ -542,8 +633,11 @@ int fs_delete(char* filename){
         return -1;
     }
 
-    if(parsePath(pathCopy, info) == -1){
+    if(parsePath(pathCopy, info) != 0){
         // File does not exist
+        if (info->parent != NULL && info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+            free(info->parent);
+        }
         free(info);
         free(pathCopy);
         return -1;
@@ -570,6 +664,9 @@ int fs_delete(char* filename){
         // Write the updated parent directory back to disk
         int parentBlocks = (info->parent[0].fileSize + BLOCK_SIZE - 1) / BLOCK_SIZE;
         if(LBAwrite(info->parent, parentBlocks, info->parent[0].startBlock) != parentBlocks){
+            if (info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+                free(info->parent);
+            }
             free(info);
             free(pathCopy);
             return -1;  // Failed to update parent directory
@@ -583,6 +680,9 @@ int fs_delete(char* filename){
         free(pathCopy);
         return 0;
     }else{
+        if (info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+            free(info->parent);
+        }
         free(info);
         free(pathCopy);
         return -1;
@@ -595,6 +695,11 @@ int parsePath(char* pathname, ppinfo* ppi){
     char* savePtr;
     char* token1;
     char* token2;
+
+    if (ppi == NULL) return (-1);
+    ppi->parent = NULL;
+    ppi->index = -1;
+    ppi->lastElementName = NULL;
 
     if(pathname == NULL) return (-1);
     if(pathname[0] == '/') {
@@ -628,14 +733,26 @@ int parsePath(char* pathname, ppinfo* ppi){
             return 0;
         }else{
             if(idx == -1){
+                if(parent != startParent){
+                    free(parent);
+                }
                 return -2;
             }
-            if(!isDEaDir(&(parent[idx]))) return (-1);
+            if(!isDEaDir(&(parent[idx]))) {
+                if(parent != startParent){
+                    free(parent);
+                }
+                return (-1);
+            }
 
         DirectoryEntry* tempParent = loadDir(&(parent[idx]));
 
         if(parent != startParent){
             free(parent);
+        }
+
+        if (tempParent == NULL) {
+            return -1;
         }
 
         parent = tempParent;
@@ -659,11 +776,9 @@ int findInDirectory(DirectoryEntry* parent, char* token){
 }
 
 DirectoryEntry* loadDir(DirectoryEntry* targetDir){
-    // Calculate how many entries we have
-    int numEntries = targetDir->fileSize / sizeof(DirectoryEntry);
     // Calculate how many blocks are needed to store the directory
     int blocksNeeded = (targetDir->fileSize + BLOCK_SIZE - 1) / BLOCK_SIZE;
-    DirectoryEntry* dirBuffer = (DirectoryEntry*)malloc(targetDir->fileSize);
+    DirectoryEntry* dirBuffer = (DirectoryEntry*)calloc(blocksNeeded, BLOCK_SIZE);
     if (dirBuffer == NULL) {
         return NULL; 
     }
@@ -711,14 +826,22 @@ int fs_stat(const char *path, struct fs_stat *buf){
 		return -1; 
     }  
     
-    // invalid path; index of -1 --> actual file does not exist 
-    if(info->index == -1){
+    // invalid path; a negative index other than -2 does not exist
+    if(info->index < 0 && info->index != -2){
+        if (info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+            free(info->parent);
+        }
         free(info);
         free(pathCopy);
         return -1; 
     }
 
-    DirectoryEntry entry = info->parent[info->index];
+    DirectoryEntry entry;
+    if (info->index == -2) {
+        entry = rootDirectory[0];
+    } else {
+        entry = info->parent[info->index];
+    }
 
     // populate fs_stat struct
     buf->st_size = entry.fileSize;
@@ -738,18 +861,31 @@ int fs_stat(const char *path, struct fs_stat *buf){
 }
 
 int fs_mv(const char *srcPath, const char *destPath) {
-    ppinfo *srcInfo = malloc(sizeof(ppinfo));
-    ppinfo *destInfo = malloc(sizeof(ppinfo));
+    if (srcPath == NULL || destPath == NULL) {
+        return -1;
+    }
+
+    ppinfo *srcInfo = calloc(1, sizeof(ppinfo));
+    ppinfo *destInfo = calloc(1, sizeof(ppinfo));
 
     char *srcCopy = strdup(srcPath);
     char *destCopy = strdup(destPath);
 
-    if (parsePath(srcCopy, srcInfo) != 0 || srcInfo->index == -1) {
+    if (srcInfo == NULL || destInfo == NULL || srcCopy == NULL || destCopy == NULL) {
+        goto fail;
+    }
+
+    if (parsePath(srcCopy, srcInfo) != 0 || srcInfo->index < 0) {
         printf("mv error: Source does not exist.\n");
         goto fail;
     }
 
-    if (parsePath(destCopy, destInfo) == 0 && destInfo->index != -1) {
+    if (parsePath(destCopy, destInfo) != 0) {
+        printf("mv error: Destination path is invalid.\n");
+        goto fail;
+    }
+
+    if (destInfo->index != -1) {
         printf("mv error: Destination already exists.\n");
         goto fail;
     }
@@ -800,6 +936,12 @@ int fs_mv(const char *srcPath, const char *destPath) {
     return 0;
 
 fail:
+    if (srcInfo != NULL && srcInfo->parent != NULL && srcInfo->parent != rootDirectory && srcInfo->parent != currentWorkingDirectory){
+        free(srcInfo->parent);
+    }
+    if (destInfo != NULL && destInfo->parent != NULL && destInfo->parent != rootDirectory && destInfo->parent != currentWorkingDirectory){
+        free(destInfo->parent);
+    }
     free(srcInfo); free(destInfo); free(srcCopy); free(destCopy);
     return -1;
 }

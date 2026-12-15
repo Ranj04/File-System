@@ -105,13 +105,13 @@ b_io_fd b_open(char * filename, int flags)
     int parseResult = parsePath(currentPathname, info);
     DirectoryEntry *fi = NULL;
     
-    if (parseResult == -1) {
+    if (parseResult != 0) {
         free(info);
         free(currentPathname);
         return -1;
     }
-    
-    if (parseResult == -2 && !(flags & O_CREAT)) {
+
+    if (info->index < -1) {
         free(info);
         free(currentPathname);
         return -1;
@@ -135,7 +135,7 @@ b_io_fd b_open(char * filename, int flags)
         }
     }
     // File does not exist
-    else if (info->index == -1 || parseResult == -2) {
+    else if (info->index == -1) {
         if (flags & O_CREAT) {
             // Find a free entry in the parent directory
             int freeIndex = -1;

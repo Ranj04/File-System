@@ -72,9 +72,11 @@ int initFileSystem(uint64_t numberOfBlocks, uint64_t blockSize)
    // Whether new or existing volume, load the root directory into memory
     int rootDirSize = MAX_ENTRIES * sizeof(DirectoryEntry);
     int rootDirBlocks = (rootDirSize + blockSize - 1) / blockSize;
+    int rootDirAllocationSize = 50 * sizeof(DirectoryEntry);
+    int rootDirAllocationBlocks = (rootDirAllocationSize + blockSize - 1) / blockSize;
     
     // Allocate memory for root directory
-    rootDirectory = (DirectoryEntry*)malloc(rootDirSize);
+    rootDirectory = (DirectoryEntry*)calloc(rootDirAllocationBlocks, blockSize);
     if (!rootDirectory) {
         fprintf(stderr, "Failed to allocate memory for root directory\n");
         return -1;

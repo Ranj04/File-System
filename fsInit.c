@@ -70,8 +70,8 @@ int initFileSystem(uint64_t numberOfBlocks, uint64_t blockSize)
     }
 
    // Whether new or existing volume, load the root directory into memory
-    int rootDirSize = MAX_ENTRIES * sizeof(DirectoryEntry);
-    int rootDirBlocks = (rootDirSize + blockSize - 1) / blockSize;
+    // The root is created with 50 entries (see createDirectory(50) above),
+    // so read every block it was given.
     int rootDirAllocationSize = 50 * sizeof(DirectoryEntry);
     int rootDirAllocationBlocks = (rootDirAllocationSize + blockSize - 1) / blockSize;
     
@@ -83,7 +83,7 @@ int initFileSystem(uint64_t numberOfBlocks, uint64_t blockSize)
     }
     
     // Read root directory from disk
-    if (LBAread(rootDirectory, rootDirBlocks, vcb->rootDirBlock) != rootDirBlocks) {
+    if (LBAread(rootDirectory, rootDirAllocationBlocks, vcb->rootDirBlock) != rootDirAllocationBlocks) {
         fprintf(stderr, "Failed to read root directory\n");
         free(rootDirectory);
         rootDirectory = NULL;

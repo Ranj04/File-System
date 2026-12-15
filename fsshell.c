@@ -108,7 +108,7 @@ int displayFiles (fdDir * dirp, int flall, int fllong)
 			if (fllong)
 				{
 				fs_stat (di->d_name, &statbuf);
-				printf ("%s    %9ld   %s\n", fs_isDir(di->d_name)?"D":"-", statbuf.st_size, di->d_name);
+				printf ("%s    %9lld   %s\n", fs_isDir(di->d_name)?"D":"-", (long long)statbuf.st_size, di->d_name);
 				}
 			else
 				{
@@ -300,6 +300,10 @@ int cmd_cat (int argcnt, char *argvec[])
         do 
                 {
                 readcnt = b_read (testfs_src_fd, buf, BUFFERLEN-1);
+                if (readcnt < 0)
+                    {
+                    break;
+                    }
                 buf[readcnt] = '\0';
                 printf("%s", buf);
                 } while (readcnt == BUFFERLEN-1);
@@ -827,6 +831,12 @@ int main (int argc, char * argv[])
 	while (1)
 		{
 		cmdin = readline("Prompt > ");
+		if (cmdin == NULL)
+			{
+			exitFileSystem();
+			closePartitionSystem();
+			break;
+			}
 #ifdef COMMAND_DEBUG
 		printf ("%s\n", cmdin);
 #endif

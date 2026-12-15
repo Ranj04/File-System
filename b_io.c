@@ -179,7 +179,7 @@ b_io_fd b_open(char * filename, int flags)
     }
 
     // Allocate and set up the buffer
-    fcbArray[returnFd].buf = malloc(B_CHUNK_SIZE);
+    fcbArray[returnFd].buf = calloc(1, B_CHUNK_SIZE);
     if (fcbArray[returnFd].buf == NULL) {
         free(info);
         free(currentPathname);

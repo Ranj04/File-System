@@ -107,7 +107,8 @@ int displayFiles (fdDir * dirp, int flall, int fllong)
 			{
 			if (fllong)
 				{
-				fs_stat (di->d_name, &statbuf);
+				if (fs_stat (di->d_name, &statbuf) != 0)
+					statbuf.st_size = 0;
 				printf ("%s    %9lld   %s\n", fs_isDir(di->d_name)?"D":"-", (long long)statbuf.st_size, di->d_name);
 				}
 			else

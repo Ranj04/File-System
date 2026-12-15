@@ -452,6 +452,15 @@ char* normalizePathname(const char* path) {
 }
 
 //linux chdir
+// Free a directory buffer that parsePath loaded, unless it is the root or
+// the current working directory (those stay in memory).
+static void freeLoadedParent(ppinfo* info){
+    if (info->parent != NULL && info->parent != rootDirectory && info->parent != currentWorkingDirectory) {
+        free(info->parent);
+    }
+    info->parent = NULL;
+}
+
 int fs_setcwd(char *pathname){
     if (pathname == NULL) {
         return -1;
@@ -492,6 +501,7 @@ int fs_setcwd(char *pathname){
         }
         currentWorkingDirectory = rootDirectory;
         strncpy(currentWorkingPath, "/", MAXDIR_LEN);
+        freeLoadedParent(info);
         free(info);
         free(normalizedPath);
         free(pathCopy);
@@ -499,6 +509,7 @@ int fs_setcwd(char *pathname){
     }
 
     if (info->index < 0) {
+        freeLoadedParent(info);
         free(info);
         free(normalizedPath);
         free(pathCopy);
@@ -509,6 +520,7 @@ int fs_setcwd(char *pathname){
 
     // Make sure it's a directory
     if (!target->isDir) {
+        freeLoadedParent(info);
         free(info);
         free(normalizedPath);
         free(pathCopy);
@@ -519,6 +531,7 @@ int fs_setcwd(char *pathname){
     int blocksToRead = (target->fileSize + BLOCK_SIZE - 1) / BLOCK_SIZE;
     DirectoryEntry *newDir = calloc(blocksToRead, BLOCK_SIZE);
     if (newDir == NULL) {
+        freeLoadedParent(info);
         free(info);
         free(normalizedPath);
         free(pathCopy);
@@ -540,6 +553,7 @@ int fs_setcwd(char *pathname){
     strncpy(currentWorkingPath, normalizedPath, MAXDIR_LEN);
     currentWorkingPath[MAXDIR_LEN - 1] = '\0';
 
+    freeLoadedParent(info);
     free(info);
     free(normalizedPath);
     free(pathCopy);

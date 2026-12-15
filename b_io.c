@@ -354,6 +354,7 @@ int b_write(b_io_fd fd, char *buffer, int count) {
             if (fcbArray[fd].index == B_CHUNK_SIZE) {
                 
                 LBAwrite(fcbArray[fd].buf, 1, fcbArray[fd].de->startBlock + fcbArray[fd].currentBlk);
+                memset(fcbArray[fd].buf, 0, B_CHUNK_SIZE);  // Don't carry old data into the next block
                 fcbArray[fd].index = 0;  // Reset buffer index
                 fcbArray[fd].currentBlk++;  // Move to next block
                 

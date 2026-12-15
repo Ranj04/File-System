@@ -50,3 +50,13 @@ modules.order
 Module.symvers
 Mkfile.old
 dkms.conf
+
+# Prebuilt block driver objects (no source; needed to link)
+!fsLow.o
+!fsLowM1.o
+
+# Build output and volume images (fsshell creates a volume on first run)
+fsshell
+SampleVolume
+myvol
+*.vol
